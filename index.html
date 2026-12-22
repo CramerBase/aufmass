@@ -84,7 +84,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <section><h2>Aufmaßliste</h2>
 <label class="chk"><input type="checkbox" id="vob">Öffnungen bis 2,5 m² übermessen (nicht abziehen)</label>
 <div id="list"></div>
-<div class="row" style="margin-top:14px"><button id="csv" class="p">Als Excel-Tabelle (CSV) speichern</button><button id="copy">Tabelle kopieren</button><button id="pdf">Zusammenfassung als PDF</button></div>
+<div class="row" style="margin-top:14px"><button id="csv" class="p">Als Excel-Tabelle (CSV) speichern</button><button id="copy">Tabelle kopieren</button><button id="pdf">Zusammenfassung als PDF</button><button id="json">Für Rundgang speichern (JSON)</button></div>
 </section>
 <section><details><summary>Hilfe und Diagnose</summary>
 <p>Am Gerät Bluetooth einschalten und die Bosch-App MeasureOn ganz schließen, denn der Laser hält nur eine Verbindung.</p>
@@ -200,6 +200,17 @@ function table(){const o=[['Raum','Art','Bemerkung','Anzahl','Länge/Breite m','
  return o.map(r=>r.map(c=>/^[=+@]|^-(?!\d)/.test(c)?"'"+c:c))}
 $('csv').onclick=()=>{const t='\ufeff'+table().map(r=>r.map(c=>'"'+c.replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const u=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));el('a',{href:u,download:'Aufmass '+P().name.replace(/[^\p{L}\d ._-]/gu,'')+'.csv'}).click();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
+// Export für den 360-Grad-Rundgang. Zeilen-IDs bleiben über alle Exporte gleich, daran hängen dort die Pins.
+const artOf=n=>Object.keys(T).find(k=>T[k][0]===n.replace(' netto',''));
+const summen=rows=>sums(rows).map(([n,v,u])=>({art:artOf(n),bezeichnung:n,wert:v,einheit:u}));
+function exportData(){const p=P();return{format:'cramer-aufmass',version:1,exportiertAm:new Date().toISOString(),
+ projekt:{id:p.id,name:p.name},oeffnungenBis2_5Uebermessen:!!S.vob,
+ raeume:[...groups()].map(([name,rows])=>({name,summen:summen(rows),
+  masse:rows.map(r=>({id:r.id,art:r.type,bezeichnung:labelOf(r),abzugVon:r.type==='abzug'?targetOf(r):null,anzahl:r.n,
+   a:r.a,b:T[r.type][3]?r.b:null,aName:T[r.type][2],bName:T[r.type][3]||null,ergebnis:res(r),einheit:T[r.type][1],bemerkung:r.note||''}))})),
+ gesamt:summen(p.rows)}}
+$('json').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(exportData(),null,2)],{type:'application/json'}));
+ el('a',{href:u,download:'Aufmass '+P().name.replace(/[^\p{L}\d ._-]/gu,'')+'.json'}).click();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
 function buildPrint(){const A=$('printArea'),now=new Date();A.replaceChildren();
  A.append(el('h1',{textContent:'Laser-Aufmaß'}),
   el('p',{textContent:'Projekt: '+P().name}),
