@@ -2,6 +2,13 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#b5121b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aufmaß">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Laser-Aufmaß</title>
 <style>
 :root{--rot:#b5121b;--ink:#1c1b1a;--bg:#f3f3f1;--card:#fff;--line:#d5d4d0;--mut:#5d5b57}
@@ -312,4 +319,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ch)naviga
 if(!navigator.bluetooth){$('warn').hidden=false;$('warn').textContent='Hier geht kein Bluetooth. Für den Laser diese Seite in Chrome auf dem Android-Handy über eine https-Adresse öffnen. Maße eintippen geht trotzdem.'}
 drawProj();drawTypes();drawList();
 }
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
