@@ -114,10 +114,30 @@ S.parts=Array.isArray(S.parts)?S.parts.filter(v=>isFinite(v)&&v>0):[]; // gesamm
 const parts=S.parts;
 let vals=[null,null],act=0,hist=[];
 const P=()=>S.projects.find(p=>p.id===S.cur)||S.projects[0];
+const say=t=>$('msg').textContent=t;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{say('Achtung: Speichern im Handy klappt nicht. Bitte Tabelle gleich exportieren.')}};
+// Link-Übergabe aus der Baustellen-App: ?projektId=...&projektName=...&raum=...
+// Die Projekt-ID der Baustellen-App wird am Projekt gespeichert, damit derselbe
+// Link immer dasselbe Aufmaß öffnet statt ein neues anzulegen. Die Angaben
+// werden danach aus der Adresszeile entfernt.
+const linkParams=new URLSearchParams(location.search);
+const linkId=(linkParams.get('projektId')||'').trim().slice(0,100);
+const linkName=(linkParams.get('projektName')||linkParams.get('projekt')||'').trim().slice(0,200);
+const linkRaum=(linkParams.get('raum')||'').trim().slice(0,100);
+let linkMsg='';
+if(linkId||linkName){
+ let p=linkId?S.projects.find(x=>x.baustellenId===linkId||x.id===linkId):S.projects.find(x=>x.name===linkName);
+ if(!p){p=fresh(linkName||'Projekt '+linkId);if(linkId)p.baustellenId=linkId;S.projects.push(p);
+  linkMsg='Projekt „'+p.name+'“ aus der Baustellen-App angelegt.'}
+ else{if(linkId&&!p.baustellenId)p.baustellenId=linkId;if(linkName)p.name=linkName;
+  linkMsg='Projekt „'+p.name+'“ aus der Baustellen-App geöffnet.'}
+ if(S.cur!==p.id){S.cur=p.id;parts.length=0;vals=[null,null];act=0;hist=[];S.room=''}
+ if(linkRaum)S.room=linkRaum;
+ save();
+ try{history.replaceState(null,'',location.pathname+location.hash)}catch{}
+}
 const num=s=>{s=String(s).trim().replace(',','.');const n=Number(s);return s!==''&&isFinite(n)&&n>0?n:null};
 const de=(n,d)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:false});
-const say=t=>$('msg').textContent=t;
 const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
 const dec=t=>t==='lfm'||t==='hoehe'?3:2;
 const rnd=(x,d)=>{const f=10**d;return Math.round((x+(x<0?-1e-9:1e-9))*f)/f+0};
@@ -211,7 +231,7 @@ $('csv').onclick=()=>{const t='\ufeff'+table().map(r=>r.map(c=>'"'+c.replace(/"/
 const artOf=n=>Object.keys(T).find(k=>T[k][0]===n.replace(' netto',''));
 const summen=rows=>sums(rows).map(([n,v,u])=>({art:artOf(n),bezeichnung:n,wert:v,einheit:u}));
 function exportData(){const p=P();return{format:'cramer-aufmass',version:1,exportiertAm:new Date().toISOString(),
- projekt:{id:p.id,name:p.name},oeffnungenBis2_5Uebermessen:!!S.vob,
+ projekt:{id:p.id,name:p.name,baustellenId:p.baustellenId||null},oeffnungenBis2_5Uebermessen:!!S.vob,
  raeume:[...groups()].map(([name,rows])=>({name,summen:summen(rows),
   masse:rows.map(r=>({id:r.id,art:r.type,bezeichnung:labelOf(r),abzugVon:r.type==='abzug'?targetOf(r):null,anzahl:r.n,
    a:r.a,b:T[r.type][3]?r.b:null,aName:T[r.type][2],bName:T[r.type][3]||null,ergebnis:res(r),einheit:T[r.type][1],bemerkung:r.note||''}))})),
@@ -318,6 +338,7 @@ $('fire').onclick=async()=>{$('fire').disabled=true;try{await ch.writeValue(new 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ch)navigator.wakeLock?.request('screen').catch(()=>{})});
 if(!navigator.bluetooth){$('warn').hidden=false;$('warn').textContent='Hier geht kein Bluetooth. Für den Laser diese Seite in Chrome auf dem Android-Handy über eine https-Adresse öffnen. Maße eintippen geht trotzdem.'}
 drawProj();drawTypes();drawList();
+if(linkMsg)say(linkMsg);
 }
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
