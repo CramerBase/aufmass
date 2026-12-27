@@ -82,7 +82,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 </section>
 <section>
 <label>Raum<input id="room" list="rooms" placeholder="Standardraum antippen oder frei eintippen" autocomplete="off"></label><datalist id="rooms"></datalist><div id="roomsChips" aria-label="Standardräume"></div><p id="roomHint">Antippen wählt den Raum. Im Feld kannst du ihn ändern, zum Beispiel „Kinderzimmer 2“, oder einen eigenen Namen eintippen.</p>
-<div id="types"></div>
+<div id="types"></div><div class="row" id="savedHeightRow" hidden><button id="savedHeight"></button></div>
 <div class="row" id="targetRow" hidden><label>Abzug von<select id="target"><option value="wand">Wand</option><option value="decke">Decke</option><option value="boden">Boden</option></select></label></div>
 <div class="row" id="fields"></div>
 <div id="lfmBox" hidden><p id="lfmHint">Teilstücke messen oder eintippen und addieren, dann „Eintragen“ für die Summe.</p><p id="partsText" role="status"></p>
@@ -155,7 +155,7 @@ const res=r=>rnd(raw(r),dec(r.type));
 
 function drawProj(){$('proj').replaceChildren(...S.projects.map(p=>el('option',{value:p.id,textContent:p.name})));$('proj').value=P().id}
 function drawTypes(){$('types').replaceChildren(...Object.entries(T).map(([k,t])=>{const b=el('button',{textContent:t[0],onclick(){S.type=k;clear();save();drawTypes()}});b.setAttribute('aria-pressed',k===S.type);return b}));
- $('targetRow').hidden=S.type!=='abzug';$('target').value=S.target;drawFields()}
+ const sh=S.savedHeight;$('savedHeightRow').hidden=!(sh>0);if(sh>0)$('savedHeight').textContent='Gespeicherte Höhe '+de(sh,3)+' m verwenden';$('targetRow').hidden=S.type!=='abzug';$('target').value=S.target;drawFields()}
 function drawFields(){$('fields').replaceChildren(...T[S.type].slice(2).map((n,i)=>{
  const inp=el('input',{id:'v'+i,inputMode:'decimal',autocomplete:'off',placeholder:'0,000',value:vals[i]==null?'':de(vals[i],3),onfocus(){act=i;mark()},oninput(){vals[i]=num(this.value)},onkeydown(e){if(e.key==='Enter'){if(S.type==='lfm')addPartManual();else if(i+1<T[S.type].length-2)$('v'+(i+1)).focus();else add()}}});
  return el('label',{className:'f',textContent:n+' in m'},inp)}));mark();drawParts()}
@@ -181,11 +181,11 @@ function add(){if(S.type==='lfm'){ // Teilstücke plus ggf. eingetippte Länge a
   if(!all.length)return say('Bitte mindestens eine Wandlänge als Teilstück addieren.');
   const note=[all.length>1?`Wandlängen: ${all.map(v=>de(v,3)).join(' + ')} = ${de(all.reduce((x,v)=>x+v,0),3)} m`:'',$('note').value.trim()].filter(Boolean).join(', ');
   const r={id:uid(),room:$('room').value.trim()||'Ohne Raum',type:'wand',n:1,a:Math.round(all.reduce((x,v)=>x+v,0)*1000)/1000,b:vals[0],note};
-  P().rows.push(r);parts.length=0;clear();hist=[{row:r.id}];$('note').value='';save();drawFields();drawList();
+  S.savedHeight=r.b;P().rows.push(r);parts.length=0;clear();hist=[{row:r.id}];$('note').value='';save();drawTypes();drawList();
   return say(`Gesamt Wände in ${r.room} eingetragen: ${de(r.b,3)} m × ${de(r.a,3)} m = ${de(res(r),2)} m²`)}
  if(!full())return say('Es fehlt noch ein Maß.');
  const r={id:uid(),room:$('room').value.trim()||'Ohne Raum',type:S.type,n:1,a:vals[0],b:vals[1],note:$('note').value.trim()};
- if(r.type==='abzug')r.target=$('target').value;
+ if(r.type==='abzug')r.target=$('target').value;if(r.type==='hoehe')S.savedHeight=r.a;
  P().rows.push(r);clear();hist=[{row:r.id}];$('note').value='';save();drawFields();drawList();
  const v=res(r);
  say(r.type==='abzug'
@@ -200,7 +200,7 @@ function take(a){ // a: Maße vom Laser in Metern
   say(`Flächenmessung erhalten (${de(a[0],3)} × ${de(a[1],3)} m). Bitte Wand, Decke, Boden, Decke = Boden oder Öffnung wählen oder Laser auf Länge stellen.`);
   navigator.vibrate?.([80,40,80]);return}
  if(S.type==='lfm'){addPart(a[0]);navigator.vibrate?.(60);return}
- if(S.type==='gesamt'&&a.length===1){if(vals[0]==null){vals[0]=a[0];act=1;drawFields();say(`Höhe ${de(a[0],3)} m übernommen. Jetzt die einzelnen Wände messen.`)}else{addPart(a[0])}navigator.vibrate?.(60);return} // Teilstück sammeln, nicht einzeln eintragen
+ if(S.type==='gesamt'&&a.length===1){if(vals[0]==null){vals[0]=a[0];S.savedHeight=a[0];save();act=1;drawTypes();say(`Höhe ${de(a[0],3)} m übernommen und gespeichert. Jetzt die einzelnen Wände messen.`)}else{addPart(a[0])}navigator.vibrate?.(60);return} // Teilstück sammeln, nicht einzeln eintragen
  if(a.length===2&&n===2){vals=a;hist=[];act=0}
  else{hist=hist.filter(h=>!h.row);
   if(full()){hist.push({vals:[...vals],act});vals=[a[0],null];act=n===2?1:0} // neue Messung beginnen statt zu überschreiben
@@ -240,6 +240,7 @@ function table(){const o=[['Raum','Art','Bemerkung','Anzahl','Länge/Breite m','
   for(const [n,v,u,d] of sums(rows))o.push([room,'Summe '+n,'','','','','',de(v,d),u])}
  for(const [n,v,u,d] of sums(P().rows))o.push(['Gesamt','Summe '+n,'','','','','',de(v,d),u]);
  return o.map(r=>r.map(c=>/^[=+@]|^-(?!\d)/.test(c)?"'"+c:c))}
+$('savedHeight').onclick=()=>{if(!(S.savedHeight>0))return;if(S.type==='gesamt'){vals[0]=S.savedHeight;act=1;drawFields();say('Gespeicherte Höhe '+de(S.savedHeight,3)+' m übernommen. Jetzt die einzelnen Wände messen.')}else{S.type='gesamt';vals=[S.savedHeight,null];act=1;save();drawTypes();say('Gesamt Wände mit gespeicherter Höhe '+de(S.savedHeight,3)+' m. Jetzt die einzelnen Wände messen.')}};
 $('csv').onclick=()=>{const t='\ufeff'+table().map(r=>r.map(c=>'"'+c.replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const u=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));el('a',{href:u,download:'Aufmass '+P().name.replace(/[^\p{L}\d ._-]/gu,'')+'.csv'}).click();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
 function buildPrint(){const A=$('printArea'),now=new Date();A.replaceChildren();
