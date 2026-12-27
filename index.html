@@ -27,6 +27,10 @@ button{cursor:pointer;font-weight:600}button:disabled{opacity:.45}
 .p{background:var(--rot);color:#fff;border-color:var(--rot)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 130px}.row>.s{flex:0 0 auto}
 label{font-size:14px;color:var(--mut);display:block}label input,label select{display:block;width:100%;margin-top:3px;color:var(--ink);font-size:16px}
+#roomsChips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+#roomsChips button{flex:0 0 auto;min-height:40px;padding:6px 12px;border-radius:999px;font-size:15px}
+#roomsChips [aria-pressed=true]{background:var(--ink);color:#fff}
+#roomHint{color:var(--mut);font-size:14px;margin:6px 0 0}
 #types{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin:12px 0}
 #types [aria-pressed=true]{background:var(--ink);color:#fff}
 #types button{padding:8px 4px;font-size:15px;overflow-wrap:normal}
@@ -77,7 +81,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <div class="row" style="margin-top:10px"><button id="dlgOk" class="p">OK</button><button id="dlgCancel">Abbrechen</button></div>
 </section>
 <section>
-<label>Raum<input id="room" list="rooms" placeholder="z. B. Wohnzimmer" autocomplete="off"></label><datalist id="rooms"></datalist>
+<label>Raum<input id="room" list="rooms" placeholder="Standardraum antippen oder frei eintippen" autocomplete="off"></label><datalist id="rooms"></datalist><div id="roomsChips" aria-label="Standardräume"></div><p id="roomHint">Antippen wählt den Raum. Im Feld kannst du ihn ändern, zum Beispiel „Kinderzimmer 2“, oder einen eigenen Namen eintippen.</p>
 <div id="types"></div>
 <div class="row" id="targetRow" hidden><label>Abzug von<select id="target"><option value="wand">Wand</option><option value="decke">Decke</option><option value="boden">Boden</option></select></label></div>
 <div class="row" id="fields"></div>
@@ -209,8 +213,11 @@ function sums(rows){const o={},ab={};
  return Object.entries(o).map(([k,v])=>[T[k][0]+(!['lfm','hoehe'].includes(k)&&(k==='wand'||ab[k])?' netto':''),rnd(v,dec(k)),T[k][1],dec(k)])}
 const groups=()=>{const m=new Map;for(const r of P().rows){if(!m.has(r.room))m.set(r.room,[]);m.get(r.room).push(r)}return m};
 const sumText=rows=>sums(rows).map(([n,v,u,d])=>`${n} ${de(v,d)} ${u}`).join(' · ');
+const STANDARD_ROOMS=['Wohnzimmer','Kinderzimmer','Schlafzimmer','Küche','Bad','Gäste-WC','Flur','Diele','Esszimmer','Arbeitszimmer','Abstellraum','Keller','Dachgeschoss','Treppenhaus','Balkon','Terrasse','Garage','Büro'];
+function nextRoomName(base){const used=new Set(P().rows.map(r=>r.room));if(!used.has(base))return base;let i=2;while(used.has(base+' '+i))i++;return base+' '+i}
+function drawRoomChips(){const cur=$('room').value.trim();$('roomsChips').replaceChildren(...STANDARD_ROOMS.map(name=>{const b=el('button',{textContent:name,onclick(){const v=nextRoomName(name);$('room').value=v;S.room=v;save();drawRoomChips();say('Raum „'+v+'“ gewählt. Du kannst den Namen im Feld noch ändern.')}});b.setAttribute('aria-pressed',cur===name||cur.startsWith(name+' '));return b}))}
 function drawList(){const L=$('list'),g=groups();L.replaceChildren();
- $('rooms').replaceChildren(...[...g.keys()].map(k=>el('option',{value:k})));
+ $('rooms').replaceChildren(...[...new Set([...STANDARD_ROOMS,...g.keys()])].map(k=>el('option',{value:k})));drawRoomChips();
  if(!g.size)L.append(el('p',{textContent:'Noch keine Maße.'}));
  for(const [room,rows] of g){const sum=el('span',{textContent:sumText(rows)});
   L.append(el('div',{className:'room'},el('strong',{textContent:room}),sum));
@@ -279,7 +286,7 @@ $('dlgInput').onkeydown=e=>{if(e.key==='Enter')$('dlgOk').click();if(e.key==='Es
 $('newp').onclick=()=>ask('Name des Projekts','',true,n=>{if(!n?.trim())return;const p=fresh(n.trim());S.projects.push(p);S.cur=p.id;S.room=$('room').value='';parts.length=0;clear();save();drawProj();drawFields();drawList()});
 $('renp').onclick=()=>ask('Neuer Name',P().name,true,n=>{if(n?.trim()){P().name=n.trim();save();drawProj()}});
 $('delp').onclick=()=>ask(`„${P().name}“ mit allen Maßen löschen?`,'',false,()=>{S.projects=S.projects.filter(p=>p!==P());if(!S.projects.length)S.projects=[fresh('Neues Aufmaß')];S.cur=S.projects[0].id;parts.length=0;clear();save();drawProj();drawFields();drawList()},'Löschen');
-$('room').value=S.room||'';$('room').oninput=e=>{S.room=e.target.value;save()};
+$('room').value=S.room||'';$('room').oninput=e=>{S.room=e.target.value;save();drawRoomChips()};
 $('target').onchange=e=>{S.target=e.target.value;save()};
 $('auto').checked=S.auto;$('auto').onchange=e=>{S.auto=e.target.checked;save()};
 $('vob').checked=S.vob;$('vob').onchange=e=>{S.vob=e.target.checked;save();drawList()};
