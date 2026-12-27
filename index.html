@@ -95,7 +95,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <section><h2>Aufmaßliste</h2>
 <label class="chk"><input type="checkbox" id="vob">Öffnungen bis 2,5 m² übermessen (nicht abziehen)</label>
 <div id="list"></div>
-<div class="row" style="margin-top:14px"><button id="csv" class="p">Als Excel-Tabelle (CSV) speichern</button><button id="copy">Tabelle kopieren</button><button id="pdf">Zusammenfassung als PDF</button></div>
+<div class="row" style="margin-top:14px"><button id="csv" class="p">Als Excel-Tabelle (CSV) speichern</button><button id="pdf">Zusammenfassung als PDF</button></div>
 </section>
 <section><details><summary>Hilfe und Diagnose</summary>
 <p>Am Gerät Bluetooth einschalten und die Bosch-App MeasureOn ganz schließen, denn der Laser hält nur eine Verbindung.</p>
@@ -106,7 +106,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <script>
 {
 const $=i=>document.getElementById(i), KEY='laser-aufmass-1';
-const T={wand:['Wand','m²','Länge','Höhe'],decke:['Decke','m²','Länge','Breite'],boden:['Boden','m²','Länge','Breite'],deckeboden:['Decke = Boden','m²','Länge','Breite'],abzug:['Öffnung','m²','Breite','Höhe'],lfm:['Laufmeter','m','Länge'],hoehe:['Höhe','m','Höhe']};
+const T={wand:['Wand','m²','Länge','Höhe'],decke:['Decke','m²','Länge','Breite'],boden:['Boden','m²','Länge','Breite'],deckeboden:['Decke = Boden','m²','Länge','Breite'],abzug:['Öffnung','m²','Breite','Höhe'],gesamt:['Gesamt Wände H×LFM','m²','Höhe','Wandlänge'],lfm:['Laufmeter','m','Länge'],hoehe:['Höhe','m','Höhe']};
 const TARGETS=['wand','decke','boden'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fresh=n=>({id:uid(),name:n,rows:[]});
@@ -164,11 +164,11 @@ function clear(){vals=[null,null];act=0;hist=[]}
 const full=()=>T[S.type].slice(2).every((_,i)=>vals[i]!=null);
 const partsSum=()=>Math.round(parts.reduce((s,v)=>s+v,0)*1000)/1000;
 const partsText=()=>parts.length?`Teilstücke: ${parts.map(v=>de(v,3)).join(' + ')} = ${de(partsSum(),3)} m`:'';
-function drawParts(){$('lfmBox').hidden=S.type!=='lfm';$('partsText').textContent=partsText()}
+function drawParts(){$('lfmBox').hidden=!['lfm','gesamt'].includes(S.type);$('lfmHint').textContent=S.type==='gesamt'?'Erst Höhe messen oder eintippen, dann jede Wandlänge als Teilstück addieren. „Eintragen“ rechnet Höhe × Summe der Wandlängen.':'Teilstücke messen oder eintippen und addieren, dann „Eintragen“ für die Summe.';$('partsText').textContent=partsText()}
 function addPart(v){parts.push(v);hist=hist.filter(h=>!h.row);hist.push({part:1});save();drawParts();
  say(`Teilstück ${de(v,3)} m addiert. ${partsText()}`)}
-function addPartManual(){if(vals[0]==null)return say('Bitte erst eine Länge eintippen.');
- const v=vals[0];vals=[null,null];act=0;addPart(v);drawFields();$('v0')?.focus()}
+function addPartManual(){const i=S.type==='gesamt'?1:0;if(vals[i]==null)return say('Bitte erst eine Länge eintippen.');
+ const v=vals[i];vals[i]=null;act=i;addPart(v);drawFields();$('v'+i)?.focus()}
 function add(){if(S.type==='lfm'){ // Teilstücke plus ggf. eingetippte Länge als eine Zeile eintragen
   const all=[...parts];if(vals[0]!=null)all.push(vals[0]);
   if(!all.length)return say('Es fehlt noch ein Maß.');
@@ -176,6 +176,13 @@ function add(){if(S.type==='lfm'){ // Teilstücke plus ggf. eingetippte Länge a
   const r={id:uid(),room:$('room').value.trim()||'Ohne Raum',type:'lfm',n:1,a:Math.round(all.reduce((s,v)=>s+v,0)*1000)/1000,b:null,note};
   P().rows.push(r);parts.length=0;clear();hist=[{row:r.id}];$('note').value='';save();drawFields();drawList();
   return say(`Laufmeter in ${r.room} eingetragen: ${de(res(r),3)} m`)}
+ if(S.type==='gesamt'){const all=[...parts];if(vals[1]!=null)all.push(vals[1]);
+  if(vals[0]==null)return say('Bitte erst die Höhe messen oder eintippen.');
+  if(!all.length)return say('Bitte mindestens eine Wandlänge als Teilstück addieren.');
+  const note=[all.length>1?`Wandlängen: ${all.map(v=>de(v,3)).join(' + ')} = ${de(all.reduce((x,v)=>x+v,0),3)} m`:'',$('note').value.trim()].filter(Boolean).join(', ');
+  const r={id:uid(),room:$('room').value.trim()||'Ohne Raum',type:'wand',n:1,a:Math.round(all.reduce((x,v)=>x+v,0)*1000)/1000,b:vals[0],note};
+  P().rows.push(r);parts.length=0;clear();hist=[{row:r.id}];$('note').value='';save();drawFields();drawList();
+  return say(`Gesamt Wände in ${r.room} eingetragen: ${de(r.b,3)} m × ${de(r.a,3)} m = ${de(res(r),2)} m²`)}
  if(!full())return say('Es fehlt noch ein Maß.');
  const r={id:uid(),room:$('room').value.trim()||'Ohne Raum',type:S.type,n:1,a:vals[0],b:vals[1],note:$('note').value.trim()};
  if(r.type==='abzug')r.target=$('target').value;
@@ -192,7 +199,8 @@ function take(a){ // a: Maße vom Laser in Metern
  if(a.length===2&&n===1){ // Flächenmessung, aber Laufmeter oder Höhe gewählt: nichts eintragen, nichts verwerfen
   say(`Flächenmessung erhalten (${de(a[0],3)} × ${de(a[1],3)} m). Bitte Wand, Decke, Boden, Decke = Boden oder Öffnung wählen oder Laser auf Länge stellen.`);
   navigator.vibrate?.([80,40,80]);return}
- if(S.type==='lfm'){addPart(a[0]);navigator.vibrate?.(60);return} // Teilstück sammeln, nicht einzeln eintragen
+ if(S.type==='lfm'){addPart(a[0]);navigator.vibrate?.(60);return}
+ if(S.type==='gesamt'&&a.length===1){if(vals[0]==null){vals[0]=a[0];act=1;drawFields();say(`Höhe ${de(a[0],3)} m übernommen. Jetzt die einzelnen Wände messen.`)}else{addPart(a[0])}navigator.vibrate?.(60);return} // Teilstück sammeln, nicht einzeln eintragen
  if(a.length===2&&n===2){vals=a;hist=[];act=0}
  else{hist=hist.filter(h=>!h.row);
   if(full()){hist.push({vals:[...vals],act});vals=[a[0],null];act=n===2?1:0} // neue Messung beginnen statt zu überschreiben
@@ -262,7 +270,6 @@ $('pdf').onclick=()=>{const now=buildPrint(),old=document.title;
  const iso=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  document.title='Aufmass-'+(P().name.replace(/[^\p{L}\d ._-]/gu,'').trim()||'Projekt')+'-'+iso;
  try{window.print()}finally{document.title=old}};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(table().map(r=>r.map(c=>c.replace(/[\t\r\n]/g,' ')).join('\t')).join('\n'));$('copy').textContent='Kopiert'}catch{$('copy').textContent='Kopieren nicht möglich'}setTimeout(()=>$('copy').textContent='Tabelle kopieren',2500)};
 $('proj').onchange=e=>{S.cur=e.target.value;S.room=$('room').value='';parts.length=0;clear();save();drawFields();drawList()};
 // Abfrage direkt auf der Seite statt Browser-Dialog (läuft auch eingebettet)
 let dlgCb=null;
