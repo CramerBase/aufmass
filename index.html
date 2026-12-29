@@ -222,7 +222,10 @@ function sums(rows){const o={},ab={};
 const groups=()=>{const m=new Map;for(const r of P().rows){if(!m.has(r.room))m.set(r.room,[]);m.get(r.room).push(r)}return m};
 const sumText=rows=>sums(rows).map(([n,v,u,d])=>`${n} ${de(v,d)} ${u}`).join(' · ');
 const STANDARD_ROOMS=['Wohnzimmer','Kinderzimmer','Schlafzimmer','Küche','Bad','Gäste-WC','Flur','Esszimmer','Arbeitszimmer','Abstellraum','Dachgeschoss','Treppenhaus','Büro'];
-function nextRoomName(base){const used=new Set(P().rows.map(r=>r.room));if(!used.has(base))return base;let i=2;while(used.has(base+' '+i))i++;return base+' '+i}
+function nextRoomName(base){const cur=$('room').value.trim();if(cur===base||cur.startsWith(base+' '))return cur;
+ const rows=P().rows,last=rows[rows.length-1];
+ if(last&&(last.room===base||last.room.startsWith(base+' ')))return last.room;
+ const used=new Set(rows.map(r=>r.room));if(!used.has(base))return base;let i=2;while(used.has(base+' '+i))i++;return base+' '+i}
 function drawRoomChips(){const cur=$('room').value.trim();$('roomsChips').replaceChildren(...STANDARD_ROOMS.map(name=>{const b=el('button',{textContent:name,onclick(){const v=nextRoomName(name);$('room').value=v;S.room=v;save();drawRoomChips();say('Raum „'+v+'“ gewählt. Du kannst den Namen im Feld noch ändern.')}});b.setAttribute('aria-pressed',cur===name||cur.startsWith(name+' '));return b}))}
 function drawList(){const L=$('list'),g=groups();L.replaceChildren();
  $('rooms').replaceChildren(...[...new Set([...STANDARD_ROOMS,...g.keys()])].map(k=>el('option',{value:k})));drawRoomChips();
