@@ -81,7 +81,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 <div class="row" style="margin-top:10px"><button id="dlgOk" class="p">OK</button><button id="dlgCancel">Abbrechen</button></div>
 </section>
 <section>
-<label>Raum<input id="room" list="rooms" placeholder="Standardraum antippen oder frei eintippen" autocomplete="off"></label><datalist id="rooms"></datalist><div id="roomsChips" aria-label="Standardräume"></div><div class="row" style="margin-top:10px"><button id="mic">🎤 Raum per Sprache wählen</button></div><p id="roomHint">Antippen wählt den Raum. Im Feld kannst du ihn ändern, zum Beispiel „Kinderzimmer 2“, oder einen eigenen Namen eintippen.</p>
+<label>Raum<input id="room" list="rooms" placeholder="Standardraum antippen oder frei eintippen" autocomplete="off"></label><datalist id="rooms"></datalist><select id="roomSelect" aria-label="Standardraum auswählen"><option value="">Standardraum auswählen …</option></select><div class="row" style="margin-top:10px"><button id="mic">🎤 Raum per Sprache wählen</button></div><p id="roomHint">Antippen wählt den Raum. Im Feld kannst du ihn ändern, zum Beispiel „Kinderzimmer 2“, oder einen eigenen Namen eintippen.</p>
 <div id="types"></div><div class="row" id="savedHeightRow" hidden><button id="savedHeight"></button></div>
 <div class="row" id="targetRow" hidden><label>Abzug von<select id="target"><option value="wand">Wand</option><option value="decke">Decke</option><option value="boden">Boden</option></select></label></div>
 <div class="row" id="fields"></div>
@@ -226,7 +226,10 @@ function nextRoomName(base){const cur=$('room').value.trim();if(cur===base||cur.
  const rows=P().rows,last=rows[rows.length-1];
  if(last&&(last.room===base||last.room.startsWith(base+' ')))return last.room;
  const used=new Set(rows.map(r=>r.room));if(!used.has(base))return base;let i=2;while(used.has(base+' '+i))i++;return base+' '+i}
-function drawRoomChips(){const cur=$('room').value.trim();$('roomsChips').replaceChildren(...STANDARD_ROOMS.map(name=>{const b=el('button',{textContent:name,onclick(){const v=nextRoomName(name);$('room').value=v;S.room=v;save();drawRoomChips();say('Raum „'+v+'“ gewählt. Du kannst den Namen im Feld noch ändern.')}});b.setAttribute('aria-pressed',cur===name||cur.startsWith(name+' '));return b}))}
+function drawRoomChips(){const sel=$('roomSelect');if(!sel)return;const cur=$('room').value.trim();
+ sel.replaceChildren(el('option',{value:'',textContent:'Standardraum auswählen …'}),...STANDARD_ROOMS.map(name=>el('option',{value:name,textContent:name})));
+ sel.value=STANDARD_ROOMS.find(n=>cur===n||cur.startsWith(n+' '))||'';
+ sel.onchange=()=>{if(!sel.value)return;const v=nextRoomName(sel.value);$('room').value=v;S.room=v;save();drawRoomChips();say('Raum „'+v+'“ gewählt. Du kannst den Namen im Feld noch ändern.')}}
 function drawList(){const L=$('list'),g=groups();L.replaceChildren();
  $('rooms').replaceChildren(...[...new Set([...STANDARD_ROOMS,...g.keys()])].map(k=>el('option',{value:k})));drawRoomChips();
  if(!g.size)L.append(el('p',{textContent:'Noch keine Maße.'}));
